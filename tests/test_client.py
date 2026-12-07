@@ -110,6 +110,7 @@ def test_recording_filters_and_response_values() -> None:
         assert request.url.path == f"/proxy/v1/workspaces/{WORKSPACE}/recordings"
         params = request.url.params
         assert params.get_list("status") == ["completed", "failed"]
+        assert params.get_list("source") == ["Scenario", "API"]
         assert params["offset"] == "0"
         assert params["only_without_transcription"] == "false"
         assert params["uploaded_from"] == "2026-09-30"
@@ -142,6 +143,7 @@ def test_recording_filters_and_response_values() -> None:
             offset=0,
             only_without_transcription=False,
             status=("completed", "failed"),
+            source=("Scenario", "API"),
             uploaded_from="2026-09-30",
             metadata_filters=[
                 models.MetadataFilter(field="external_id", operator="equals", value=LARGE_INTEGER),
@@ -156,6 +158,7 @@ def test_recording_filters_and_response_values() -> None:
 
 def test_json_request_fields() -> None:
     """Проверяет типизированное тело импорта и сохранение явно переданных значений."""
+    description = "## Звонок\n- Обсудили доставку"
 
     def handle(request: httpx.Request) -> httpx.Response:
         """Проверяет JSON и возвращает результат постановки в очередь."""
@@ -164,21 +167,46 @@ def test_json_request_fields() -> None:
         assert request.headers["Content-Type"] == "application/json"
         assert json.loads(request.content) == {
             "file": {"url": "https://storage.test/call.mp3", "filename": "call.mp3"},
+            "description": description,
             "check_duplicates": False,
             "metadata": {"empty": None, "number": LARGE_INTEGER},
         }
-        return httpx.Response(202, json={"recording": _recording_payload()})
+        return httpx.Response(202, json={"recording": {**_recording_payload(), "description": description}})
 
     with Client(KEY, transport=httpx.MockTransport(handle)) as client:
         response = client.import_recording(
             WORKSPACE,
             models.RecordingImport(
                 file=models.RecordingImportFile(url="https://storage.test/call.mp3", filename="call.mp3"),
+                description=description,
                 check_duplicates=False,
                 metadata={"empty": None, "number": LARGE_INTEGER},
             ),
         )
     assert response.recording.id == RECORDING
+    assert response.recording.description == description
+
+
+def test_analysis_criterion_codes_and_enabled_flag() -> None:
+    """Проверяет исторические коды снимка, новые коды групп и явное отключение критерия."""
+    snapshot = models.AnswerCriterion(
+        criterion_id="crit-00000000-0000-0000-0000-000000000001",
+        criterion_version=1,
+        criterion_code="Старый-Код",
+        title="Категория",
+        type="list",
+        severity="none",
+        options=[models.QuestionOption(key="Старый-Вариант", label="Вариант")],
+    )
+    assert snapshot.criterion_code == "Старый-Код"
+    assert snapshot.options is not None and snapshot.options[0].key == "Старый-Вариант"
+    assert models.AnalysisCriterionGroup(id="group", code="_1", title="Группа").code == "_1"
+
+    question = models.AnalysisQuestionInput(title="Категория", type="list", prompt="Выбери вариант")
+    assert question.enabled is True
+    assert "enabled" not in question.model_dump(exclude_unset=True)
+    disabled = models.AnalysisQuestionInput(title="Категория", type="list", prompt="Выбери вариант", enabled=False)
+    assert disabled.model_dump(exclude_unset=True)["enabled"] is False
 
 
 class _Audio(io.BytesIO):
@@ -199,6 +227,7 @@ class _Audio(io.BytesIO):
 @pytest.mark.parametrize("asynchronous", [False, True])
 def test_multipart_audio_upload(asynchronous: bool) -> None:
     """Передаёт аудио порциями и сохраняет типы, нулевые значения и владение файлом."""
+    description = "## Звонок\n- Обсудили доставку"
     content = b"mp3" * 100_000
     audio = _Audio(content)
 
@@ -212,6 +241,8 @@ def test_multipart_audio_upload(asynchronous: bool) -> None:
         assert parts["file"].get_filename() == "звонок.mp3"
         assert parts["file"].get_content_type() == "audio/mpeg"
         assert parts["file"].get_payload(decode=True) == content
+        assert parts["description"].get_filename() is None
+        assert parts["description"].get_payload(decode=True) == description.encode("utf-8")
         assert parts["metadata"].get_content_type() == "application/json"
         assert json.loads(parts["metadata"].get_payload(decode=True)) == {"number": LARGE_INTEGER, "empty": None}
         assert parts["check_duplicates"].get_payload() == "false"
@@ -227,6 +258,7 @@ def test_multipart_audio_upload(asynchronous: bool) -> None:
                 file=audio,
                 filename="звонок.mp3",
                 content_type="audio/mpeg",
+                description=description,
                 metadata={"number": LARGE_INTEGER, "empty": None},
                 check_duplicates=False,
                 recorded_at=datetime(2026, 9, 30, 10, tzinfo=UTC),
@@ -244,6 +276,7 @@ def test_multipart_audio_upload(asynchronous: bool) -> None:
                     file=audio,
                     filename="звонок.mp3",
                     content_type="audio/mpeg",
+                    description=description,
                     metadata={"number": LARGE_INTEGER, "empty": None},
                     check_duplicates=False,
                     recorded_at=datetime(2026, 9, 30, 10, tzinfo=UTC),

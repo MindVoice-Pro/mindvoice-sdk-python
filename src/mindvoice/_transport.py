@@ -38,6 +38,7 @@ class _Upload:
     recorded_at: datetime | str | None
     retention_days: int | None
     check_duplicates: bool | None
+    description: str | None
 
     def fields(self) -> dict[str, str | int | bool]:
         """Подготавливает поля multipart, передавая явно заданные значения."""
@@ -48,6 +49,8 @@ class _Upload:
 
         # Формируем служебные поля. Содержимое файла HTTPX будет читать порциями.
         fields: dict[str, str | int | bool] = {}
+        if self.description is not None:
+            fields["description"] = self.description
         if isinstance(self.recorded_at, datetime):
             if self.recorded_at.utcoffset() is None:
                 raise ValueError("Укажите часовой пояс для recorded_at")

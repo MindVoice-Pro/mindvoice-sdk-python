@@ -80,6 +80,7 @@ def upload_mp3(client: Client, workspace_id: str, path: Path) -> str:
             file=audio,
             filename=path.name,
             content_type="audio/mpeg",
+            description="Звонок по заявке клиента",
             metadata={"external_id": "call-123"},
         )
     return result.recording.id
@@ -101,10 +102,18 @@ def import_mp3(client: Client, workspace_id: str, url: str) -> str:
     """Ставит импорт аудио по прямой ссылке в очередь."""
     result = client.import_recording(
         workspace_id,
-        models.RecordingImport(file=models.RecordingImportFile(url=url, filename="call.mp3")),
+        models.RecordingImport(
+            file=models.RecordingImportFile(url=url, filename="call.mp3"),
+            description="Звонок по заявке клиента",
+        ),
     )
     return result.recording.id
 ```
+
+Необязательное `description` принимает обычный текст или Markdown до 1 048 576
+байт в UTF-8. Сохранённое значение доступно в `recording.description`.
+Чтобы выбрать записи из сценариев хранилища, вызовите
+`list_recordings(workspace_id, source=["Scenario"])`.
 
 Оба метода требуют `recordings:write`. Для проверки статуса и скачивания нужен
 `recordings:read`. Вызывайте `get_recording(workspace_id, recording_id)` до
