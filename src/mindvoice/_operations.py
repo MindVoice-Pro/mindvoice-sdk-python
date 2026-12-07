@@ -49,6 +49,7 @@ class Client(_SyncClient):
         recorded_at: datetime | str | None = None,
         retention_days: int | None = None,
         check_duplicates: bool | None = None,
+        description: str | None = None,
     ) -> models.RecordingItemResponse:
         """Загружает аудиофайл в пространство."""
         return self._json(
@@ -56,7 +57,7 @@ class Client(_SyncClient):
             "POST",
             "/v1/workspaces/{workspace_id}/recordings",
             path={"workspace_id": workspace_id},
-            upload=_Upload(file, filename, content_type, metadata, recorded_at, retention_days, check_duplicates),
+            upload=_Upload(file, filename, content_type, metadata, recorded_at, retention_days, check_duplicates, description),
         )
 
     def list_recordings(
@@ -769,6 +770,7 @@ class AsyncClient(_AsyncClient):
         recorded_at: datetime | str | None = None,
         retention_days: int | None = None,
         check_duplicates: bool | None = None,
+        description: str | None = None,
     ) -> models.RecordingItemResponse:
         """Загружает аудиофайл в пространство."""
         return await self._json(
@@ -776,7 +778,7 @@ class AsyncClient(_AsyncClient):
             "POST",
             "/v1/workspaces/{workspace_id}/recordings",
             path={"workspace_id": workspace_id},
-            upload=_Upload(file, filename, content_type, metadata, recorded_at, retention_days, check_duplicates),
+            upload=_Upload(file, filename, content_type, metadata, recorded_at, retention_days, check_duplicates, description),
         )
 
     async def list_recordings(

@@ -33,7 +33,7 @@ class AnalysisCriterionGroup(BaseModel):
         extra="forbid",
         populate_by_name=True,
     )
-    code: Annotated[str, Field(pattern="^[a-z][a-z0-9_]{0,63}$", title="Code")]
+    code: Annotated[str, Field(pattern="^[a-z0-9_]{1,64}$", title="Code")]
     id: Annotated[str, Field(min_length=1, title="Id")]
     title: Annotated[str, Field(min_length=1, title="Title")]
     weight: Annotated[int | None, Field(ge=1, title="Weight")] = None
@@ -534,7 +534,7 @@ class QuestionOption(BaseModel):
     """
     key: Annotated[str, Field(title="Key")]
     """
-    Уникальный ключ варианта.
+    Уникальный символьный код варианта. Для нового кода требуется от 1 до 64 символов: строчные a-z, цифры и _. Прежний код можно сохранить при использовании той же версии критерия.
     """
     label: Annotated[str, Field(title="Label")]
     """
@@ -605,7 +605,7 @@ class RecordingFilter(BaseModel):
     """
     source: Annotated[list[str] | None, Field(title="Source")] = None
     """
-    Источники загрузки.
+    Источники загрузки. Scenario выбирает все сценарии хранилища.
     """
     status: Annotated[list[str] | None, Field(title="Status")] = None
     """
@@ -1636,12 +1636,9 @@ class AnalysisQuestion(BaseModel):
     """
     Решение при изменении вопроса: объединить или создать отдельный критерий; только запрос.
     """
-    criterion_code: Annotated[
-        str,
-        Field(max_length=64, pattern="^[a-z][a-z0-9_]{0,63}$", title="Criterion Code"),
-    ]
+    criterion_code: Annotated[str, Field(min_length=1, title="Criterion Code")]
     """
-    Код критерия на момент сохранения конфигурации.
+    Символьный код критерия. Для нового кода требуется от 1 до 64 символов: строчные a-z, цифры и _. Неизменённый код сохранённого критерия сверяется с его идентификатором.
     """
     criterion_id: Annotated[
         str,
@@ -1656,6 +1653,10 @@ class AnalysisQuestion(BaseModel):
     criterion_version: Annotated[int, Field(ge=1, title="Criterion Version")]
     """
     Неизменяемая версия определения критерия.
+    """
+    enabled: Annotated[bool | None, Field(title="Enabled")] = True
+    """
+    Участвует ли критерий в анализе этого сценария. При отсутствии поля критерий включён.
     """
     flag_when: Annotated[bool | None, Field(title="Flag When")] = None
     """
@@ -1724,12 +1725,9 @@ class AnalysisQuestionInput(BaseModel):
     """
     Решение при изменении вопроса: объединить или создать отдельный критерий; только запрос.
     """
-    criterion_code: Annotated[
-        str | None,
-        Field(max_length=64, pattern="^[a-z][a-z0-9_]{0,63}$", title="Criterion Code"),
-    ] = None
+    criterion_code: Annotated[str | None, Field(min_length=1, title="Criterion Code")] = None
     """
-    Код критерия на момент сохранения конфигурации.
+    Символьный код критерия. Для нового кода требуется от 1 до 64 символов: строчные a-z, цифры и _. Неизменённый код сохранённого критерия сверяется с его идентификатором.
     """
     criterion_id: Annotated[
         str | None,
@@ -1744,6 +1742,10 @@ class AnalysisQuestionInput(BaseModel):
     criterion_version: Annotated[int | None, Field(ge=1, title="Criterion Version")] = None
     """
     Неизменяемая версия определения критерия.
+    """
+    enabled: Annotated[bool | None, Field(title="Enabled")] = True
+    """
+    Участвует ли критерий в анализе этого сценария. При отсутствии поля критерий включён.
     """
     flag_when: Annotated[bool | None, Field(title="Flag When")] = None
     """
@@ -2319,12 +2321,9 @@ class AnswerCriterion(BaseModel):
     """
     Необязательный промпт этого определения критерия; пустое значение эквивалентно отсутствию.
     """
-    criterion_code: Annotated[
-        str,
-        Field(max_length=64, pattern="^[a-z][a-z0-9_]{0,63}$", title="Criterion Code"),
-    ]
+    criterion_code: Annotated[str, Field(min_length=1, title="Criterion Code")]
     """
-    Код критерия на момент сохранения конфигурации.
+    Символьный код критерия. Для нового кода требуется от 1 до 64 символов: строчные a-z, цифры и _. Неизменённый код сохранённого критерия сверяется с его идентификатором.
     """
     criterion_id: Annotated[
         str,
@@ -3180,6 +3179,10 @@ class UploadRecordingForm(BaseModel):
     """
     Проверять SHA-256 среди неудалённых исходников текущего Workspace. false разрешает повторную загрузку.
     """
+    description: Annotated[str | None, Field(max_length=1048576)] = None
+    """
+    Описание записи. Максимум 1 048 576 байт в UTF-8.
+    """
     file: bytes
     """
     Аудиофайл; бинарная часть multipart, для gRPC — bytes или поток.
@@ -3717,6 +3720,10 @@ class RecordingImport(BaseModel):
     """
     Проверять SHA-256 среди неудалённых исходников текущего Workspace. false разрешает повторную загрузку.
     """
+    description: Annotated[str | None, Field(max_length=1048576, title="Description")] = None
+    """
+    Описание записи. Максимум 1 048 576 байт в UTF-8.
+    """
     file: RecordingImportFile
     """
     Свойства файла
@@ -3743,6 +3750,10 @@ class RecordingItem(BaseModel):
     audio: RecordingItemAudio | None = None
     """
     Параметры аудиозаписи
+    """
+    description: Annotated[str | None, Field(title="Description")] = None
+    """
+    Описание записи. Максимум 1 048 576 байт в UTF-8.
     """
     file: RecordingItemFile
     """
@@ -3772,7 +3783,7 @@ class RecordingItem(BaseModel):
     """
     source: Annotated[str, Field(title="Source")]
     """
-    Источник записи.
+    Источник записи. Scenario обозначает импорт по сценарию хранилища.
     """
     statistics: RecordingItemStatistics
     """

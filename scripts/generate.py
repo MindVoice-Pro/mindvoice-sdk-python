@@ -54,10 +54,13 @@ def _parameter_type(schema: Schema) -> str:
 
 def _upload_arguments(operation: Schema) -> list[str]:
     """Проверяет контракт файла и задаёт аргументы потокового метода загрузки."""
-    if set(operation["properties"]) != {"file", "metadata", "retention_days", "recorded_at", "check_duplicates"}:
+    properties = operation["properties"]
+    if set(properties) != {"file", "description", "metadata", "retention_days", "recorded_at", "check_duplicates"}:
         raise ValueError("Изменились поля multipart. Обновите потоковую загрузку SDK.")
-    if operation["required"] != ["file"] or operation["properties"]["file"].get("format") != "binary":
+    if operation["required"] != ["file"] or properties["file"].get("format") != "binary":
         raise ValueError("Изменились обязательные поля multipart. Обновите потоковую загрузку SDK.")
+    if properties["description"].get("type") != "string":
+        raise ValueError("Описание записи должно быть строкой multipart.")
     return [
         "file: BinaryIO",
         "filename: str",
@@ -66,6 +69,7 @@ def _upload_arguments(operation: Schema) -> list[str]:
         "recorded_at: datetime | str | None = None",
         "retention_days: int | None = None",
         "check_duplicates: bool | None = None",
+        "description: str | None = None",
     ]
 
 
@@ -121,7 +125,9 @@ def _render_method(
         elif set(content) == {"multipart/form-data"} and name == "upload_recording":
             model = _ref_name(content["multipart/form-data"]["schema"])
             named.extend(_upload_arguments(schemas[model]))
-            extra_options.append("upload=_Upload(file, filename, content_type, metadata, recorded_at, retention_days, check_duplicates)")
+            extra_options.append(
+                "upload=_Upload(file, filename, content_type, metadata, recorded_at, retention_days, check_duplicates, description)"
+            )
         else:
             raise ValueError(f"Неподдерживаемое тело запроса: {name}")
 
