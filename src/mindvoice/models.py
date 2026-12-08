@@ -1481,6 +1481,63 @@ UInt64Value = TypeAliasType(
 """
 
 
+NegThreshold = TypeAliasType("NegThreshold", Annotated[float, Field(ge=0.0, title="Neg Threshold")])
+"""
+Порог окончания речи. Null вычисляет его автоматически из threshold.
+"""
+
+
+class VADSettings(BaseModel):
+    """
+    Настройки поиска речи и сокращения пауз перед транскрибацией.
+    """
+
+    model_config = ConfigDict(
+        extra="forbid",
+        populate_by_name=True,
+    )
+    max_speech_duration_s: Annotated[float | None, Field(title="Max Speech Duration S")] = None
+    """
+    Предельная длительность речевого участка в секундах. Null снимает ограничение.
+    """
+    min_silence_at_max_speech: Annotated[int | None, Field(ge=0, le=60000, title="Min Silence At Max Speech")] = 98
+    """
+    Минимальная пауза для разбиения длинного участка в миллисекундах.
+    """
+    min_silence_duration_ms: Annotated[int | None, Field(ge=0, le=60000, title="Min Silence Duration Ms")] = 100
+    """
+    Длительность паузы для завершения речевого участка в миллисекундах.
+    """
+    min_speech_duration_ms: Annotated[int | None, Field(ge=0, le=60000, title="Min Speech Duration Ms")] = 150
+    """
+    Минимальная длительность речевого участка в миллисекундах.
+    """
+    min_trim_gap_ms: Annotated[int | None, Field(ge=0, le=60000, title="Min Trim Gap Ms")] = 1500
+    """
+    Минимальная длина вырезаемого промежутка в миллисекундах.
+    """
+    neg_threshold: Annotated[NegThreshold | None, Field(title="Neg Threshold")] = None
+    """
+    Порог окончания речи. Null вычисляет его автоматически из threshold.
+    """
+    sampling_rate: Annotated[Literal[8000, 16000] | None, Field(title="Sampling Rate")] = 16000
+    """
+    Частота анализа в герцах.
+    """
+    speech_pad_ms: Annotated[int | None, Field(ge=0, le=60000, title="Speech Pad Ms")] = 250
+    """
+    Запас аудио с каждой стороны речи в миллисекундах.
+    """
+    threshold: Annotated[float | None, Field(title="Threshold")] = 0.5
+    """
+    Вероятность, с которой Silero отмечает начало речи.
+    """
+    use_max_poss_sil_at_max_speech: Annotated[bool | None, Field(title="Use Max Poss Sil At Max Speech")] = True
+    """
+    Выбирать самую длинную подходящую паузу при разбиении.
+    """
+
+
 class WorkspaceBalance(BaseModel):
     """
     Типизированное сообщение WorkspaceBalance.
@@ -3899,6 +3956,10 @@ class TranscriptionRunItem(BaseModel):
     """
     Результат выполнения
     """
+    result_reason: Annotated[Literal["no_speech"] | None, Field(title="Result Reason")] = None
+    """
+    Причина завершения без текста. No speech означает отсутствие обнаруженной речи.
+    """
     retry: TranscriptionRunItemRetry | None = None
     """
     Повторы обработки
@@ -4005,6 +4066,14 @@ class TranscriptionScenarioItem(BaseModel):
     trigger: TranscriptionScenarioItemTrigger
     """
     Условия запуска
+    """
+    trim_non_speech: Annotated[bool | None, Field(title="Trim Non Speech")] = False
+    """
+    Сокращать участки без речи перед отправкой в STT.
+    """
+    vad_settings: VADSettings | None = None
+    """
+    Параметры детектора и вырезания промежутков. Пропущенные поля получают значения по умолчанию.
     """
 
 
