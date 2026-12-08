@@ -1524,7 +1524,7 @@ class VADSettings(BaseModel):
     """
     Частота анализа в герцах.
     """
-    speech_pad_ms: Annotated[int | None, Field(ge=0, le=60000, title="Speech Pad Ms")] = 250
+    speech_pad_ms: Annotated[int | None, Field(ge=0, le=60000, title="Speech Pad Ms")] = 500
     """
     Запас аудио с каждой стороны речи в миллисекундах.
     """
