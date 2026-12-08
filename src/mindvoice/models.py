@@ -3275,6 +3275,10 @@ class WorkspaceItem(BaseModel):
     """
     Сведения о создании и изменении
     """
+    avatar_url: Annotated[str | None, Field(title="Avatar Url")] = None
+    """
+    Версионный путь к аватару рабочего пространства с проверкой доступа.
+    """
     description: Annotated[str | None, Field(title="Description")] = None
     """
     Описание.
