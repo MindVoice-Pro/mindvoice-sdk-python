@@ -347,6 +347,21 @@ class AnalysisSummaryModelSettings(BaseModel):
     """
 
 
+class AudioOptimization(BaseModel):
+    """
+    Длительности и доля исключённых участков по завершённым запускам.
+    """
+
+    model_config = ConfigDict(
+        extra="forbid",
+        populate_by_name=True,
+    )
+    original_duration_seconds: Annotated[float, Field(ge=0.0, title="Original Duration Seconds")]
+    processed_duration_seconds: Annotated[float, Field(ge=0.0, title="Processed Duration Seconds")]
+    removed_duration_seconds: Annotated[float, Field(ge=0.0, title="Removed Duration Seconds")]
+    removed_percent: Annotated[float, Field(ge=0.0, le=100.0, title="Removed Percent")]
+
+
 class AudioQuality(BaseModel):
     """
     Типизированное сообщение AudioQuality.
@@ -895,6 +910,92 @@ class TokenCostBreakdown(BaseModel):
     """
 
 
+class TranscriptParticipant(BaseModel):
+    """
+    Именованный участник аудиозаписи.
+    """
+
+    model_config = ConfigDict(
+        extra="forbid",
+        populate_by_name=True,
+    )
+    channel: Annotated[Literal[0, 1], Field(title="Channel")]
+    """
+    Индекс физического стереоканала с нуля.
+    """
+    external_id: Annotated[str | None, Field(title="External Id")] = None
+    """
+    Внешний идентификатор участника из метаданных.
+    """
+    id_meta_key: Annotated[str | None, Field(title="Id Meta Key")] = None
+    """
+    Символьный код поля с внешним идентификатором.
+    """
+    id_meta_value: Annotated[str | None, Field(title="Id Meta Value")] = None
+    """
+    Исходное значение поля идентификатора для точного фильтра.
+    """
+    name: Annotated[str | None, Field(title="Name")] = None
+    """
+    Имя участника из метаданных.
+    """
+    name_meta_key: Annotated[str | None, Field(title="Name Meta Key")] = None
+    """
+    Символьный код поля с именем.
+    """
+    name_meta_value: Annotated[str | None, Field(title="Name Meta Value")] = None
+    """
+    Исходное значение поля имени для точного фильтра.
+    """
+    role: Annotated[Literal["employee", "participant"], Field(title="Role")]
+    """
+    Роль участника согласно настройке рабочего пространства.
+    """
+    speaker: Annotated[str, Field(title="Speaker")]
+    """
+    Техническая метка диктора, совпадающая с speaker_id сегментов.
+    """
+
+
+class TranscriptParticipantIdentity(BaseModel):
+    """
+    Личность из метаданных записи независимо от физической привязки реплик.
+    """
+
+    model_config = ConfigDict(
+        extra="forbid",
+        populate_by_name=True,
+    )
+    external_id: Annotated[str | None, Field(title="External Id")] = None
+    """
+    Внешний идентификатор участника из метаданных.
+    """
+    id_meta_key: Annotated[str | None, Field(title="Id Meta Key")] = None
+    """
+    Символьный код поля с внешним идентификатором.
+    """
+    id_meta_value: Annotated[str | None, Field(title="Id Meta Value")] = None
+    """
+    Исходное значение поля идентификатора для точного фильтра.
+    """
+    name: Annotated[str | None, Field(title="Name")] = None
+    """
+    Имя участника из метаданных.
+    """
+    name_meta_key: Annotated[str | None, Field(title="Name Meta Key")] = None
+    """
+    Символьный код поля с именем.
+    """
+    name_meta_value: Annotated[str | None, Field(title="Name Meta Value")] = None
+    """
+    Исходное значение поля имени для точного фильтра.
+    """
+    role: Annotated[Literal["employee", "participant"], Field(title="Role")]
+    """
+    Роль участника согласно настройке рабочего пространства.
+    """
+
+
 class TranscriptSearchHit(BaseModel):
     """
     Типизированное сообщение TranscriptSearchHit.
@@ -1056,9 +1157,9 @@ class TranscriptionRunItemBilling(BaseModel):
         extra="forbid",
         populate_by_name=True,
     )
-    cost: Annotated[str, Field(pattern="^-?(?:0|[1-9][0-9]*)(?:\\.[0-9]+)?$", title="Cost")]
+    cost: Annotated[str | None, Field(pattern="^-?(?:0|[1-9][0-9]*)(?:\\.[0-9]+)?$", title="Cost")] = None
     """
-    Полная сохранённая стоимость STT в рублях до скидок и грантов, без отдельного LLM-резюме.
+    Полная сохранённая стоимость STT в рублях до скидок и грантов, без отдельного LLM-резюме. Поле доступно владельцам и администраторам Workspace, а также API-ключам.
     """
 
 
@@ -2177,7 +2278,7 @@ class AnalysisScenarioItemSummaryGeneration(BaseModel):
     """
     model_settings: AnalysisSummaryModelSettings | None = None
     """
-    Независимые параметры сэмплирования сводки; отсутствие в старом сценарии сохраняет наследование анализа. Таймаут не является настройкой сценария: STT всегда 600 секунд, LLM всегда 120 секунд; timeout_seconds и прежние алиасы запрещены.
+    Независимые параметры сэмплирования сводки; отсутствие в старом сценарии сохраняет наследование анализа. Таймаут не является настройкой сценария: STT всегда 1200 секунд, LLM всегда 120 секунд; timeout_seconds и прежние алиасы запрещены.
     """
     prompt: Annotated[str | None, Field(title="Prompt")] = None
     """
@@ -2961,6 +3062,20 @@ class TranscriptContent(BaseModel):
     """
     Код языка, возвращённый распознаванием.
     """
+    participant_identities: Annotated[
+        list[TranscriptParticipantIdentity] | None,
+        Field(title="Participant Identities"),
+    ] = None
+    """
+    Имена и ID из метаданных независимо от каналов.
+    """
+    participants: Annotated[
+        list[TranscriptParticipant] | None,
+        Field(title="Participants", validate_default=True),
+    ] = []
+    """
+    Участники, достоверно связанные с физическими аудиоканалами.
+    """
     search_results: Annotated[list[TranscriptSearchResult], Field(title="Search Results")]
     """
     Результаты настроенного поиска фраз.
@@ -2968,6 +3083,10 @@ class TranscriptContent(BaseModel):
     segments: Annotated[list[TranscriptSegment], Field(title="Segments")]
     """
     Сегменты в порядке аудиозаписи.
+    """
+    show_speakers: Annotated[bool | None, Field(title="Show Speakers")] = False
+    """
+    Отображать подписи дикторов в тексте и плеере.
     """
     words: Annotated[list[TranscriptWord], Field(title="Words")]
     """
@@ -3099,6 +3218,10 @@ class TranscriptionScenarioExecutionItem(BaseModel):
         extra="forbid",
         populate_by_name=True,
     )
+    audio_optimization: AudioOptimization | None = None
+    """
+    Длительности и доля исключённых участков по завершённым запускам.
+    """
     execution: TranscriptionScenarioExecutionItemExecution
     """
     Параметры выполнения
@@ -3176,7 +3299,7 @@ class TranscriptionScenarioItemRecognition(BaseModel):
     )
     advanced_settings: ProviderOptions
     """
-    Дополнительные настройки выбранного провайдера. Таймаут не является настройкой сценария: STT всегда 600 секунд, LLM всегда 120 секунд; timeout_seconds и прежние алиасы запрещены.
+    Дополнительные настройки выбранного провайдера. Таймаут не является настройкой сценария: STT всегда 1200 секунд, LLM всегда 120 секунд; timeout_seconds и прежние алиасы запрещены.
     """
     model_id: Annotated[str, Field(title="Model Id")]
     """
@@ -3188,7 +3311,7 @@ class TranscriptionScenarioItemRecognition(BaseModel):
     """
     settings: RecognitionSettings
     """
-    Настройки модели. Таймаут не является настройкой сценария: STT всегда 600 секунд, LLM всегда 120 секунд; timeout_seconds и прежние алиасы запрещены.
+    Настройки модели. Таймаут не является настройкой сценария: STT всегда 1200 секунд, LLM всегда 120 секунд; timeout_seconds и прежние алиасы запрещены.
     """
     stt_model_id: Annotated[str, Field(title="Stt Model Id")]
     """
@@ -3207,7 +3330,7 @@ class TranscriptionScenarioItemSummaryGeneration(BaseModel):
     )
     advanced_settings: ProviderOptions | None = None
     """
-    Дополнительные настройки LLM резюме. Таймаут не является настройкой сценария: STT всегда 600 секунд, LLM всегда 120 секунд; timeout_seconds и прежние алиасы запрещены.
+    Дополнительные настройки LLM резюме. Таймаут не является настройкой сценария: STT всегда 1200 секунд, LLM всегда 120 секунд; timeout_seconds и прежние алиасы запрещены.
     """
     enabled: Annotated[bool, Field(title="Enabled")]
     """
@@ -3219,7 +3342,7 @@ class TranscriptionScenarioItemSummaryGeneration(BaseModel):
     """
     model_settings: ModelSettings | None = None
     """
-    Настройки LLM резюме. Таймаут не является настройкой сценария: STT всегда 600 секунд, LLM всегда 120 секунд; timeout_seconds и прежние алиасы запрещены.
+    Настройки LLM резюме. Таймаут не является настройкой сценария: STT всегда 1200 секунд, LLM всегда 120 секунд; timeout_seconds и прежние алиасы запрещены.
     """
 
 
@@ -3246,7 +3369,7 @@ class UploadRecordingForm(BaseModel):
     """
     metadata: JsonObject | None = None
     """
-    Ключи верхнего уровня metadata: от 1 до 64 символов, только строчные a-z, цифры 0-9 и _. Проверяется полная исходная строка без нормализации; цифра и _ допустимы в начале. Значения и ключи вложенных объектов этим правилом не ограничены. Неподходящий ключ возвращает 422 до сохранения и постановки задачи.
+    Ключи верхнего уровня metadata: от 1 до 64 символов, только строчные a-z, цифры 0-9 и _. Проверяется полная исходная строка без нормализации; цифра и _ допустимы в начале. Значения и ключи вложенных объектов этим правилом не ограничены. Неподходящий ключ возвращает 422 до сохранения и постановки задачи. Значения новых полей и измененные значения проверяются по типу, настроенному администратором Workspace. text (также необъявленное поле): любое JSON-значение; строка верхнего уровня максимум 8192 Unicode-символов, включая пробелы, переносы строк и табуляцию. integer: JSON-целое число; number и currency: конечное JSON-число (целое или дробное); отрицательные числа допустимы. boolean: только true или false. date: строка даты или даты и времени ISO 8601, часовой пояс необязателен. url: абсолютный HTTP(S) URL с именем хоста, без пробельных символов. employee_name и participant_name: непустая строка. employee_id и participant_id: непустая строка или целое число, в том числе отрицательное. Для типов кроме text значение null недопустимо; преобразование строк в числа/boolean не выполняется. Ошибка типа: 422 validation_error с error.details.field (символьный код) и field_type; ошибка длины text: 422 с error.details.field, code и max_length=8192. Значение в ошибку не передается. Если поле удаляется из каталога, запрос с этим кодом получает 409 до завершения удаления.
     """
     recorded_at: Timestamp | None = None
     """
@@ -3282,6 +3405,10 @@ class WorkspaceItem(BaseModel):
     description: Annotated[str | None, Field(title="Description")] = None
     """
     Описание.
+    """
+    employee_channel: Annotated[int | None, Field(ge=0, le=1, title="Employee Channel")] = None
+    """
+    Физический аудиоканал сотрудника: 0 — левый, 1 — правый.
     """
     id: Annotated[
         str,
@@ -3445,9 +3572,9 @@ class AnalysisRunDetailBilling(BaseModel):
         extra="forbid",
         populate_by_name=True,
     )
-    cost: Annotated[str, Field(pattern="^-?(?:0|[1-9][0-9]*)(?:\\.[0-9]+)?$", title="Cost")]
+    cost: Annotated[str | None, Field(pattern="^-?(?:0|[1-9][0-9]*)(?:\\.[0-9]+)?$", title="Cost")] = None
     """
-    Полная сохранённая стоимость анализа в рублях до скидок и грантов.
+    Полная сохранённая стоимость анализа в рублях до скидок и грантов. Поле доступно владельцам и администраторам Workspace, а также API-ключам.
     """
     estimated_cost: Annotated[
         str | None,
@@ -3456,7 +3583,7 @@ class AnalysisRunDetailBilling(BaseModel):
     """
     Предварительная точная оценка стоимости.
     """
-    token_cost: TokenCostBreakdown
+    token_cost: TokenCostBreakdown | None = None
     token_usage: TokenUsage
     """
     Количество использованных токенов.
@@ -3565,9 +3692,9 @@ class AnalysisRunItemBilling(BaseModel):
         extra="forbid",
         populate_by_name=True,
     )
-    cost: Annotated[str, Field(pattern="^-?(?:0|[1-9][0-9]*)(?:\\.[0-9]+)?$", title="Cost")]
+    cost: Annotated[str | None, Field(pattern="^-?(?:0|[1-9][0-9]*)(?:\\.[0-9]+)?$", title="Cost")] = None
     """
-    Полная сохранённая стоимость анализа в рублях до скидок и грантов.
+    Полная сохранённая стоимость анализа в рублях до скидок и грантов. Поле доступно владельцам и администраторам Workspace, а также API-ключам.
     """
     estimated_cost: Annotated[
         str | None,
@@ -3668,7 +3795,7 @@ class AnalysisScenarioItemAnalysis(BaseModel):
     )
     advanced_settings: ProviderOptions
     """
-    Дополнительные настройки выбранного провайдера. Таймаут не является настройкой сценария: STT всегда 600 секунд, LLM всегда 120 секунд; timeout_seconds и прежние алиасы запрещены.
+    Дополнительные настройки выбранного провайдера. Таймаут не является настройкой сценария: STT всегда 1200 секунд, LLM всегда 120 секунд; timeout_seconds и прежние алиасы запрещены.
     """
     criterion_groups: Annotated[
         list[AnalysisCriterionGroup] | None,
@@ -3677,13 +3804,17 @@ class AnalysisScenarioItemAnalysis(BaseModel):
     """
     Группы в сохранённом порядке; для результата из исторического снимка.
     """
+    include_recording_description: Annotated[bool, Field(title="Include Recording Description")]
+    """
+    Передавать описание исходной записи как дополнительный контекст анализа и общей сводки.
+    """
     llm_model_id: Annotated[str, Field(title="Llm Model Id")]
     """
     Идентификатор LLM-модели.
     """
     model_settings: ModelSettings
     """
-    Настройки выбранной LLM-модели. Таймаут не является настройкой сценария: STT всегда 600 секунд, LLM всегда 120 секунд; timeout_seconds и прежние алиасы запрещены.
+    Настройки выбранной LLM-модели. Таймаут не является настройкой сценария: STT всегда 1200 секунд, LLM всегда 120 секунд; timeout_seconds и прежние алиасы запрещены.
     """
     pre_prompt: Annotated[str | None, Field(title="Pre Prompt")] = None
     """
@@ -3791,7 +3922,7 @@ class RecordingImport(BaseModel):
     """
     metadata: JsonObjectInput | None = None
     """
-    Ключи верхнего уровня metadata: от 1 до 64 символов, только строчные a-z, цифры 0-9 и _. Проверяется полная исходная строка без нормализации; цифра и _ допустимы в начале. Значения и ключи вложенных объектов этим правилом не ограничены. Неподходящий ключ возвращает 422 до сохранения и постановки задачи.
+    Ключи верхнего уровня metadata: от 1 до 64 символов, только строчные a-z, цифры 0-9 и _. Проверяется полная исходная строка без нормализации; цифра и _ допустимы в начале. Значения и ключи вложенных объектов этим правилом не ограничены. Неподходящий ключ возвращает 422 до сохранения и постановки задачи. Значения новых полей и измененные значения проверяются по типу, настроенному администратором Workspace. text (также необъявленное поле): любое JSON-значение; строка верхнего уровня максимум 8192 Unicode-символов, включая пробелы, переносы строк и табуляцию. integer: JSON-целое число; number и currency: конечное JSON-число (целое или дробное); отрицательные числа допустимы. boolean: только true или false. date: строка даты или даты и времени ISO 8601, часовой пояс необязателен. url: абсолютный HTTP(S) URL с именем хоста, без пробельных символов. employee_name и participant_name: непустая строка. employee_id и participant_id: непустая строка или целое число, в том числе отрицательное. Для типов кроме text значение null недопустимо; преобразование строк в числа/boolean не выполняется. Ошибка типа: 422 validation_error с error.details.field (символьный код) и field_type; ошибка длины text: 422 с error.details.field, code и max_length=8192. Значение в ошибку не передается. Если поле удаляется из каталога, запрос с этим кодом получает 409 до завершения удаления.
     """
     storage: RecordingImportStorage | None = None
     """
@@ -3913,7 +4044,7 @@ class RecordingUpdate(BaseModel):
     """
     metadata: JsonObjectInput | None = None
     """
-    Ключи верхнего уровня metadata: от 1 до 64 символов, только строчные a-z, цифры 0-9 и _. Проверяется полная исходная строка без нормализации; цифра и _ допустимы в начале. Значения и ключи вложенных объектов этим правилом не ограничены. Прежний неподходящий ключ можно удалить или передать с неизменным JSON-значением; изменение его значения и добавление новых неподходящих ключей возвращают 422. Чтение и фильтрация прежних ключей сохраняются.
+    Ключи верхнего уровня metadata: от 1 до 64 символов, только строчные a-z, цифры 0-9 и _. Проверяется полная исходная строка без нормализации; цифра и _ допустимы в начале. Значения и ключи вложенных объектов этим правилом не ограничены. Прежний неподходящий ключ можно удалить или передать с неизменным JSON-значением; изменение его значения и добавление новых неподходящих ключей возвращают 422. Чтение и фильтрация прежних ключей сохраняются. Значения новых полей и измененные значения проверяются по типу, настроенному администратором Workspace. text (также необъявленное поле): любое JSON-значение; строка верхнего уровня максимум 8192 Unicode-символов, включая пробелы, переносы строк и табуляцию. integer: JSON-целое число; number и currency: конечное JSON-число (целое или дробное); отрицательные числа допустимы. boolean: только true или false. date: строка даты или даты и времени ISO 8601, часовой пояс необязателен. url: абсолютный HTTP(S) URL с именем хоста, без пробельных символов. employee_name и participant_name: непустая строка. employee_id и participant_id: непустая строка или целое число, в том числе отрицательное. Для типов кроме text значение null недопустимо; преобразование строк в числа/boolean не выполняется. Ошибка типа: 422 validation_error с error.details.field (символьный код) и field_type; ошибка длины text: 422 с error.details.field, code и max_length=8192. Значение в ошибку не передается. Если поле удаляется из каталога, запрос с этим кодом получает 409 до завершения удаления. PATCH заменяет весь объект metadata; неизмененные исторические значения, в том числе не соответствующие типу или превышающие лимит, можно сохранить либо удалить.
     """
     update_mask: Annotated[str, Field(min_length=1, title="Update Mask")]
     """
@@ -3930,6 +4061,10 @@ class TranscriptionRunItem(BaseModel):
         extra="forbid",
         populate_by_name=True,
     )
+    audio_optimization: AudioOptimization | None = None
+    """
+    Длительности и доля исключённых участков по завершённым запускам.
+    """
     billing: TranscriptionRunItemBilling
     """
     Финансовые сведения
@@ -3975,6 +4110,14 @@ class TranscriptionRunItem(BaseModel):
     statistics: TranscriptionRunItemStatistics | None = None
     """
     Сводные показатели
+    """
+    trim_non_speech: Annotated[bool | None, Field(title="Trim Non Speech")] = False
+    """
+    Удаление участков без речи было включено для этого запуска.
+    """
+    vad_settings: VADSettings | None = None
+    """
+    Сохранённые параметры удаления участков без речи этого запуска; null, если они недоступны или удаление выключено.
     """
 
 
@@ -4028,6 +4171,10 @@ class TranscriptionScenarioItem(BaseModel):
     active: Annotated[bool, Field(title="Active")]
     """
     Активность.
+    """
+    audio_optimization: AudioOptimization | None = None
+    """
+    Длительности и доля исключённых участков по завершённым запускам.
     """
     audit: TranscriptionScenarioItemAudit
     """
@@ -4255,6 +4402,17 @@ class AnalysisRunDetail(BaseModel):
     model: AnalysisRunDetailModel
     """
     Выбранная модель
+    """
+    participant_identities: Annotated[
+        list[TranscriptParticipantIdentity] | None,
+        Field(title="Participant Identities"),
+    ] = None
+    """
+    Личности из снимка метаданных независимо от физической привязки; отсутствуют в списках.
+    """
+    participants: Annotated[list[TranscriptParticipant] | None, Field(title="Participants")] = None
+    """
+    Участники из снимка анализа; отсутствуют у старых запусков и в списках.
     """
     result: AnalysisRunDetailResult
     """
