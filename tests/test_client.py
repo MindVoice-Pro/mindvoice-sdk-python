@@ -19,7 +19,7 @@ import httpx
 import pytest
 import yaml
 from anyio import CancelScope, sleep
-from pydantic import TypeAdapter
+from pydantic import JsonValue, TypeAdapter
 
 from mindvoice import AsyncClient, Client, HTTPError, ResponseError, models
 
@@ -159,6 +159,15 @@ def test_recording_filters_and_response_values() -> None:
 def test_json_request_fields() -> None:
     """Проверяет типизированное тело импорта и сохранение явно переданных значений."""
     description = "## Звонок\n- Обсудили доставку"
+    metadata: dict[str, JsonValue] = {
+        "empty": None,
+        "number": LARGE_INTEGER,
+        "amount": -125.5,
+        "confirmed": False,
+        "date": "2026-12-23T14:30:45+03:00",
+        "employee_id": "00017",
+        "text": "🧪" * 8193,
+    }
 
     def handle(request: httpx.Request) -> httpx.Response:
         """Проверяет JSON и возвращает результат постановки в очередь."""
@@ -169,7 +178,7 @@ def test_json_request_fields() -> None:
             "file": {"url": "https://storage.test/call.mp3", "filename": "call.mp3"},
             "description": description,
             "check_duplicates": False,
-            "metadata": {"empty": None, "number": LARGE_INTEGER},
+            "metadata": metadata,
         }
         return httpx.Response(202, json={"recording": {**_recording_payload(), "description": description}})
 
@@ -180,7 +189,7 @@ def test_json_request_fields() -> None:
                 file=models.RecordingImportFile(url="https://storage.test/call.mp3", filename="call.mp3"),
                 description=description,
                 check_duplicates=False,
-                metadata={"empty": None, "number": LARGE_INTEGER},
+                metadata=metadata,
             ),
         )
     assert response.recording.id == RECORDING
@@ -381,6 +390,26 @@ def test_api_error_contains_status_and_domain_details() -> None:
     assert error.code == "invalid_argument"
     assert error.violations[0].field_path == "page_size"
     assert error.details == {"number": LARGE_INTEGER}
+
+
+def test_metadata_patch_reports_configured_type_error() -> None:
+    """Передает метаданные без изменения типов и возвращает серверные сведения об ошибке поля."""
+    metadata: dict[str, JsonValue] = {"amount": "-125.5", "confirmed": False, "note": "я" * 8193}
+    details = {"field": "amount", "field_type": "currency"}
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        """Проверяет исходный JSON и возвращает ошибку workspace-зависимого типа."""
+        assert request.method == "PATCH"
+        assert json.loads(request.content) == {"metadata": metadata, "update_mask": "metadata"}
+        return httpx.Response(
+            422, json={"error": {"code": "validation_error", "message": "Проверьте тип", "violations": [], "details": details}}
+        )
+
+    with Client(KEY, transport=httpx.MockTransport(handle)) as client, pytest.raises(HTTPError) as caught:
+        client.update_recording(WORKSPACE, RECORDING, models.RecordingUpdate(metadata=metadata, update_mask="metadata"))
+    assert caught.value.status_code == 422
+    assert caught.value.code == "validation_error"
+    assert caught.value.details == details
 
 
 def test_unstructured_file_error() -> None:
